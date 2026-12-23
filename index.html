@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>日英ひとこと翻訳</title>
-<meta name="claude:search" content="日本語と英語を相互に翻訳する、複数行も入力できる翻訳ツール。英語を入れると日本語に、日本語を入れると英語に訳し、貼り付けた画像の文字も読み取って訳す。いちばん上に入力欄、その下にペースト・クリア・翻訳のボタン、訳文、直近10件の履歴が縦に並ぶ。和英・英和の翻訳機、Japanese-English translator。">
+<meta name="claude:search" content="日本語と英語を相互に翻訳する、複数行も入力できる翻訳ツール。英語を入れると日本語に、日本語を入れると英語に訳し、貼り付けた画像や、カメラ・写真・ファイルから選んだ画像の文字も読み取って訳す。いちばん上に入力欄、その下にペースト・クリア・画像・翻訳のボタン、訳文、直近10件の履歴が縦に並ぶ。和英・英和の翻訳機、Japanese-English translator。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap">
 <style>
@@ -140,7 +140,15 @@
 
   .actions {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  /* Where an image can come from: opened by the image button */
+  .sources {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
@@ -176,7 +184,20 @@
     letter-spacing: 0.1em;
     text-indent: 0.1em;
   }
-  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn-quiet[aria-expanded="true"] { background: var(--ai-wash); border-color: var(--ai); }
+
+  /* A narrow screen gives the translate button a row of its own. */
+  @media (max-width: 30rem) {
+    .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .actions .btn-primary { grid-column: 1 / -1; }
+    .actions .btn-quiet, .sources .btn { padding-inline: 8px; }
+  }
+
+  /* Only a touch device can be expected to open its camera from a file input. */
+  @media not all and (pointer: coarse) {
+    .sources .source-camera { display: none; }
+  }
 
   @media (hover: hover) {
     .field:hover { border-color: var(--ink-soft); }
@@ -406,16 +427,25 @@
 
   <form class="entry" id="translate-form" autocomplete="off">
     <label class="visually-hidden" for="source">翻訳する文字列（英語または日本語）</label>
-    <textarea class="field" id="source" name="source" rows="3" placeholder="英語か日本語を入力、または画像を貼り付け" maxlength="5000" autocomplete="off" aria-describedby="entry-note"></textarea>
+    <textarea class="field" id="source" name="source" rows="3" placeholder="英語か日本語を入力、または画像を指定" maxlength="5000" autocomplete="off" aria-describedby="entry-note"></textarea>
     <button class="shot" id="shot" type="button" aria-expanded="false" hidden>
-      <img id="shot-image" alt="貼り付けた画像">
+      <img id="shot-image" alt="翻訳する画像">
       <span class="visually-hidden" id="shot-hint">押すと拡大します</span>
     </button>
     <div class="actions">
       <button class="btn btn-quiet" id="paste-button" type="button">ペースト</button>
       <button class="btn btn-quiet" id="clear-button" type="button">クリア</button>
+      <button class="btn btn-quiet" id="image-button" type="button" aria-expanded="false" aria-controls="image-sources">画像</button>
       <button class="btn btn-primary" id="translate-button" type="submit">翻訳</button>
     </div>
+    <div class="sources" id="image-sources" role="group" aria-label="画像の指定方法" hidden>
+      <button class="btn btn-quiet source-camera" type="button" data-picker="camera-file">カメラ</button>
+      <button class="btn btn-quiet" type="button" data-picker="photo-file">写真</button>
+      <button class="btn btn-quiet" type="button" data-picker="any-file">ファイル</button>
+    </div>
+    <input type="file" id="camera-file" accept="image/*" capture="environment" aria-label="カメラで撮影" hidden>
+    <input type="file" id="photo-file" accept="image/*" aria-label="写真を選択" hidden>
+    <input type="file" id="any-file" aria-label="画像ファイルを選択" hidden>
     <p class="entry-note" id="entry-note" role="status" hidden></p>
   </form>
 
@@ -425,7 +455,7 @@
       <p class="direction" id="result-direction"></p>
       <button class="text-button" id="stop-button" type="button" hidden>中止</button>
     </div>
-    <p class="result-text" id="result-text" aria-live="polite">英語は日本語に、日本語は英語に翻訳して、ここに表示します。画像を貼り付けると、写っている文字を読み取って翻訳します。</p>
+    <p class="result-text" id="result-text" aria-live="polite">英語は日本語に、日本語は英語に翻訳して、ここに表示します。画像を貼り付けるか「画像」から選ぶと、写っている文字を読み取って翻訳します。</p>
     <p class="result-note" id="result-note" hidden></p>
   </section>
 
@@ -448,17 +478,18 @@
   const HISTORY_MAX = 10;
 
   const MSG = {
-    idle: "英語は日本語に、日本語は英語に翻訳して、ここに表示します。画像を貼り付けると、写っている文字を読み取って翻訳します。",
+    idle: "英語は日本語に、日本語は英語に翻訳して、ここに表示します。画像を貼り付けるか「画像」から選ぶと、写っている文字を読み取って翻訳します。",
     stopped: "翻訳を中止しました。",
     empty: "翻訳する文字列を入力してください。",
     pasteHelp: "クリップボードを直接読み取れませんでした。入力欄を長押しして「ペースト」を選ぶか、Ctrl+V（Mac は ⌘V）で貼り付けてください。",
     pasteEmpty: "クリップボードに文字列がありません。画像は、入力欄を長押しして「ペースト」を選ぶか、Ctrl+V（Mac は ⌘V）で貼り付けてください。",
     reading: "画像の文字を読み取って翻訳中…",
     imageNoText: "画像から文字を読み取れませんでした。",
+    notImage: "画像ファイルを選んでください。",
     imageUnreadable: "この形式の画像は読み込めませんでした。PNG か JPEG でお試しください。",
     images_unavailable: "この表示では画像を送れないため、画像からは翻訳できません。",
     image_rejected: "この画像は受け付けられませんでした。別の画像でお試しください。",
-    invalid_json: "読み取り結果を受け取れませんでした。もう一度貼り付けてお試しください。",
+    invalid_json: "読み取り結果を受け取れませんでした。もう一度画像を指定してお試しください。",
     truncated: "長さの上限に達したため、訳文は途中までです。",
     unavailable: "この表示では翻訳機能を使えません。Claude のアプリか claude.ai で、このページを開いてください。",
     not_granted: "翻訳するには、このページが Claude を使うことを許可してください。ページを開き直すと、もう一度確認されます。",
@@ -486,6 +517,8 @@
   const input = $("source");
   const pasteButton = $("paste-button");
   const clearButton = $("clear-button");
+  const imageButton = $("image-button");
+  const imageSources = $("image-sources");
   const translateButton = $("translate-button");
   const entryNote = $("entry-note");
   const result = $("result");
@@ -1022,6 +1055,8 @@
 
   function disableTranslation(message) {
     translateButton.disabled = true;
+    imageButton.disabled = true;
+    setSourcesOpen(false);
     setEntryNote(message, { alert: true, sticky: true });
     if (run) {
       run.controller.abort();
@@ -1218,6 +1253,32 @@
     }
   }
 
+  // ---------- Choosing an image: the camera, the photo library or a file
+  //
+  // The viewer's frame gives a page no camera of its own, so each choice opens a file input and the device
+  // answers with its own screen.
+
+  function setSourcesOpen(open) {
+    imageSources.hidden = !open;
+    imageButton.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  // Some devices give a file no type: go by its name then.
+  const isImageFile = (file) =>
+    file.type ? file.type.startsWith("image/") : /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?)$/i.test(file.name);
+
+  function takeFile(picker) {
+    const file = picker.files && picker.files[0];
+    picker.value = ""; // so that the same file can be chosen again
+    if (!file) return;
+    clearEntryNote();
+    if (!isImageFile(file)) {
+      setEntryNote(MSG.notImage, { alert: true });
+      return;
+    }
+    translateImage(file);
+  }
+
   // A history row puts its text back in the field and shows the stored translation again.
   function showEntry(entry) {
     if (run) {
@@ -1289,6 +1350,21 @@
   });
   pasteButton.addEventListener("click", paste);
   clearButton.addEventListener("click", clearInput);
+  imageButton.addEventListener("click", () => setSourcesOpen(imageSources.hidden));
+  imageSources.querySelectorAll("[data-picker]").forEach((button) => {
+    const picker = $(button.dataset.picker);
+    button.addEventListener("click", () => {
+      picker.click();
+      setSourcesOpen(false);
+      imageButton.focus({ preventScroll: true });
+    });
+    picker.addEventListener("change", () => takeFile(picker));
+  });
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing || imageSources.hidden) return;
+    setSourcesOpen(false);
+    imageButton.focus({ preventScroll: true });
+  });
   shot.addEventListener("click", () => setExpanded(shot.getAttribute("aria-expanded") !== "true"));
   shotImage.addEventListener("error", () => { shot.hidden = true; }); // a format the browser cannot draw
   shotImage.addEventListener("load", fitField);
