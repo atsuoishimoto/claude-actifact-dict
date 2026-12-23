@@ -10,7 +10,7 @@
 
 <https://claude.ai/artifact/5ieHBZmqC4Tk4Hd3hzybie>
 
-このリポジトリの `index.html` は、公開版 `1798001918-14c5` を取得したものです。
+このリポジトリの `index.html` は、公開版 `1798003189-0d16` を取得したものです。
 
 ## 動作条件
 
